@@ -1016,7 +1016,7 @@ func Test_get_length_coverage(t *testing.T) {
 func Test_cmp_any_coverage(t *testing.T) {
 	// Test: unsupported operator
 	t.Run("unsupported_operator", func(t *testing.T) {
-		_, err := cmp_any(1, 2, "!=")
+		_, err := cmp_any(1, 2, "<>")
 		if err == nil {
 			t.Error("Expected error for unsupported operator")
 		}
