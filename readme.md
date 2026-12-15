@@ -1,7 +1,7 @@
 JsonPath
 ----------------
 
-[![Tests](https://github.com/oliveagle/jsonpath/actions/workflows/test.yml/badge.svg)](https://github.com/oliveagle/jsonpath/actions/workflows/test.yml)
+[![Tests](https://github.com/oliveagle/jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/oliveagle/jsonpath/actions/workflows/ci.yml)
 ![Coverage](https://img.shields.io/badge/coverage-90.2%25-brightgreen)
 
 A golang implementation of JsonPath syntax.
