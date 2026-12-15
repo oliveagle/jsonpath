@@ -761,7 +761,9 @@ func parse_filter(filter string) (lp string, op string, rp string, err error) {
 	stage := 0
 	quoteChar := rune(0)
 	parenDepth := 0
-	for idx, c := range filter {
+	runes := []rune(filter)
+	for idx := 0; idx < len(runes); idx++ {
+		c := runes[idx]
 		switch c {
 		case '\'':
 			if quoteChar == 0 {
@@ -793,7 +795,7 @@ func parse_filter(filter string) (lp string, op string, rp string, err error) {
 			}
 			tmp += string(c)
 			continue
-		case ' ':
+		case ' ', '\t':
 			if quoteChar != 0 || parenDepth > 0 {
 				// Inside quotes or parentheses, keep the space
 				tmp += string(c)
@@ -815,6 +817,22 @@ func parse_filter(filter string) (lp string, op string, rp string, err error) {
 				}
 			}
 		default:
+			// Recognise comparison operators even when they are not
+			// surrounded by spaces, e.g. @.price>10 or @.title=='A'.
+			// Only before the right-hand side (stage < 2) so operator
+			// characters inside an unquoted regexp stay untouched.
+			if quoteChar == 0 && parenDepth == 0 && stage < 2 {
+				if operator, width := scan_filter_operator(runes[idx:]); width > 0 {
+					if stage == 0 {
+						lp = tmp
+					}
+					op = operator
+					tmp = ""
+					stage = 2
+					idx += width - 1
+					continue
+				}
+			}
 			tmp += string(c)
 		}
 	}
@@ -834,6 +852,21 @@ func parse_filter(filter string) (lp string, op string, rp string, err error) {
 		}
 	}
 	return lp, op, rp, err
+}
+
+// scan_filter_operator returns the comparison operator at the start of
+// runes and its width in runes, or width 0 if there is none.
+func scan_filter_operator(runes []rune) (string, int) {
+	if len(runes) >= 2 {
+		switch string(runes[:2]) {
+		case "==", "!=", ">=", "<=", "=~":
+			return string(runes[:2]), 2
+		}
+	}
+	if len(runes) >= 1 && (runes[0] == '>' || runes[0] == '<') {
+		return string(runes[0]), 1
+	}
+	return "", 0
 }
 
 // func parse_filter_v1(filter string) (lp string, op string, rp string, err error) {
@@ -898,7 +931,11 @@ func get_lp_v(obj, root interface{}, lp string) (interface{}, error) {
 	}
 
 	var lp_v interface{}
-	if strings.HasPrefix(lp, "@.") {
+	if lp == "@" {
+		return obj, nil
+	} else if lp == "$" {
+		return root, nil
+	} else if strings.HasPrefix(lp, "@.") {
 		return filter_get_from_explicit_path(obj, lp)
 	} else if strings.HasPrefix(lp, "$.") {
 		return filter_get_from_explicit_path(root, lp)
@@ -1176,7 +1213,11 @@ func eval_filter(obj, root interface{}, lp, op, rp string) (res bool, err error)
 		return false, fmt.Errorf("not implemented yet")
 	} else {
 		var rp_v interface{}
-		if strings.HasPrefix(rp, "@.") {
+		if rp == "@" {
+			rp_v = obj
+		} else if rp == "$" {
+			rp_v = root
+		} else if strings.HasPrefix(rp, "@.") {
 			rp_v, err = filter_get_from_explicit_path(obj, rp)
 		} else if strings.HasPrefix(rp, "$.") {
 			rp_v, err = filter_get_from_explicit_path(root, rp)
@@ -1243,7 +1284,7 @@ func isNumber(o interface{}) bool {
 
 func cmp_any(obj1, obj2 interface{}, op string) (bool, error) {
 	switch op {
-	case "<", "<=", "==", ">=", ">":
+	case "<", "<=", "==", "!=", ">=", ">":
 	default:
 		return false, fmt.Errorf("op should only be <, <=, ==, >= and >")
 	}

@@ -229,3 +229,44 @@ func Test_jsonpath_eval_filter(t *testing.T) {
 
 	}
 }
+
+func Test_filter_operator_without_spaces(t *testing.T) {
+	obj := map[string]interface{}{
+		"store": map[string]interface{}{
+			"book": []interface{}{
+				map[string]interface{}{"title": "A", "price": 5.0},
+				map[string]interface{}{"title": "B", "price": 15.0},
+			},
+		},
+		"arr": []interface{}{0.0, 1.0, 2.0, 3.0},
+	}
+	cases := []struct {
+		path string
+		want interface{}
+	}{
+		// No spaces around the operator: previously these silently
+		// matched nothing because parse_filter split only on spaces.
+		{"$.store.book[?(@.price>10)].title", []interface{}{"B"}},
+		{"$.store.book[?(@.price>=15)].title", []interface{}{"B"}},
+		{"$.store.book[?(@.price<10)].title", []interface{}{"A"}},
+		{"$.store.book[?(@.title=='A')].price", []interface{}{5.0}},
+		{"$.store.book[?(@.title!='A')].title", []interface{}{"B"}},
+		{"$.store.book[?(@.price >10)].title", []interface{}{"B"}},
+		{"$.store.book[?(@.price> 10)].title", []interface{}{"B"}},
+		// Bare @ refers to the current element itself.
+		{"$.arr[?(@>1)]", []interface{}{2.0, 3.0}},
+		{"$.arr[?(@==2)]", []interface{}{2.0}},
+		// Spaced form keeps working.
+		{"$.store.book[?(@.price > 10)].title", []interface{}{"B"}},
+	}
+	for _, c := range cases {
+		got, err := JsonPathLookup(obj, c.path)
+		if err != nil {
+			t.Errorf("%s: unexpected error: %v", c.path, err)
+			continue
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %#v, want %#v", c.path, got, c.want)
+		}
+	}
+}
