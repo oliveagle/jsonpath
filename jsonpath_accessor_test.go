@@ -309,3 +309,29 @@ func Test_jsonpath_get_scan(t *testing.T) {
 		t.Errorf("scanned result contains unexpected value: %v", res_v[4])
 	}
 }
+
+func Test_jsonpath_range_empty_slice(t *testing.T) {
+	obj := map[string]interface{}{
+		"items": []interface{}{},
+		"ints":  []int{},
+	}
+
+	// Selecting everything from an empty array finds nothing, as on an empty map.
+	for _, path := range []string{
+		"$.items[*]", "$.items[:]", "$.items[:2]", "$.items[*].name", "$.items[*][*]", "$.ints[*]",
+	} {
+		res, err := JsonPathLookup(obj, path)
+		if err != nil {
+			t.Errorf("%s: unexpected error: %v", path, err)
+			continue
+		}
+		if n := reflect.ValueOf(res).Len(); n != 0 {
+			t.Errorf("%s = %v, want an empty result", path, res)
+		}
+	}
+
+	// An explicit start past the end is still an error.
+	if res, err := JsonPathLookup(obj, "$.items[1:]"); err == nil {
+		t.Errorf("$.items[1:] = %v, want an out of range error", res)
+	}
+}

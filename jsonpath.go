@@ -554,9 +554,6 @@ func get_range(obj, frm, to interface{}) (interface{}, error) {
 		length := reflect.ValueOf(obj).Len()
 		_frm := 0
 		_to := length
-		if frm == nil {
-			frm = 0
-		}
 		if to == nil {
 			to = length
 		}
@@ -574,7 +571,9 @@ func get_range(obj, frm, to interface{}) (interface{}, error) {
 				_to = tv
 			}
 		}
-		if _frm < 0 || _frm >= length {
+		// Without a start ([*], [:], [:n]) the range begins at 0, which is valid
+		// for an empty slice too: there is nothing to select, and no error.
+		if frm != nil && (_frm < 0 || _frm >= length) {
 			return nil, fmt.Errorf("index [from] out of range: len: %v, from: %v", length, frm)
 		}
 		// Clamp _to to valid range [0, length] per RFC 9535
