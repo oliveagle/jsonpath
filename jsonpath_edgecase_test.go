@@ -8,6 +8,7 @@ package jsonpath
 
 import (
 	"encoding/json"
+	"errors"
 	"regexp"
 	"testing"
 )
@@ -26,6 +27,34 @@ func Test_jsonpath_null_in_the_middle(t *testing.T) {
 
 	res, err := JsonPathLookup(j, "$.head_commit.author.username")
 	t.Log(res, err)
+}
+
+// Indexing, slicing, or filtering a JSON null must return
+// ErrGetFromNullObj, like attribute access on null already does,
+// instead of panicking on reflect.TypeOf(nil).Kind().
+func Test_jsonpath_null_index_range_filter(t *testing.T) {
+	var j interface{}
+	if err := json.Unmarshal([]byte(`{"a": null}`), &j); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{
+		"$.a[0]",
+		"$.a[0,1]",
+		"$.a[*]",
+		"$.a[:]",
+		"$.a[?(@ > 1)]",
+	} {
+		if _, err := JsonPathLookup(j, path); !errors.Is(err, ErrGetFromNullObj) {
+			t.Errorf("%s: expected ErrGetFromNullObj, got %v", path, err)
+		}
+	}
+
+	for _, path := range []string{"$[0]", "$[*]", "$[:]"} {
+		if _, err := JsonPathLookup(nil, path); !errors.Is(err, ErrGetFromNullObj) {
+			t.Errorf("%s on nil: expected ErrGetFromNullObj, got %v", path, err)
+		}
+	}
 }
 
 func Test_jsonpath_num_cmp(t *testing.T) {
